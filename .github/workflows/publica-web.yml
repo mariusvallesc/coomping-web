@@ -1,0 +1,44 @@
+# Publica la web de Coomping a coomping.com
+# Cada vegada que puges un fitxer nou (per exemple coomping-web.zip),
+# aquesta automatització el descomprimeix i actualitza la web.
+name: Publica la web
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  publica:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Prepara els fitxers de la web
+        run: |
+          mkdir _site
+          for z in *.zip; do [ -f "$z" ] && unzip -o "$z" -d _site; done
+          find . -maxdepth 1 -type f ! -name '*.zip' ! -name '.*' ! -name '*.md' -exec cp {} _site/ \;
+          ls -la _site
+          test -f _site/index.html
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+      - id: deployment
+        uses: actions/deploy-pages@v4
